@@ -15,7 +15,8 @@ import {
   type NewTimelineItem,
   type PickedPhoto,
 } from './diary-api';
-import { toRecordPage, type RecordPage } from './diary-adapter';
+import { toRecordPage, toRecordView, type RecordPage, type RecordView } from './diary-adapter';
+import { seoulDateKey } from '@/shared/utils/date';
 
 /**
  * 일기 API에 쓸 스페이스 UUID는 현재 선택한 공간을 따른다.
@@ -49,6 +50,30 @@ export function useDiaryFeed({ includePending = false }: UseDiaryFeedOptions = {
     initialPageParam: undefined,
     // null이면 마지막 페이지다. undefined를 돌려줘야 react-query가 더 안 부른다.
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+    enabled: Boolean(spaceId),
+  });
+}
+
+/**
+ * 1년 전 오늘 남긴 하루. 없으면 null이다.
+ *
+ * 작년 같은 달의 기록만 받아(서버의 연·월 필터) 날짜가 같은 하루를 고른다. 같은 날 여러
+ * 개면 목록 순서(늦게 끝난 하루 먼저)대로 첫 번째다. 기록 탭 맨 위 회상 카드에 쓴다.
+ * 한 달치 첫 페이지만 보므로, 한 달에 하루를 아주 많이 남긴 경우 놓칠 수 있다.
+ */
+export function useOnThisDay() {
+  const spaceId = useCurrentSpaceId();
+  const today = seoulDateKey(new Date().toISOString());
+  const year = Number(today.slice(0, 4)) - 1;
+  const month = Number(today.slice(5, 7));
+  const target = `${year}${today.slice(4)}`;
+
+  return useQuery<RecordView | null>({
+    queryKey: ['diaries', spaceId, 'on-this-day', target],
+    queryFn: async () => {
+      const page = await listSpaceDiaries({ spaceId: spaceId as string, year, month });
+      return page.items.map(toRecordView).find(record => record.dateKey === target) ?? null;
+    },
     enabled: Boolean(spaceId),
   });
 }

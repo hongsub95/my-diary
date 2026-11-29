@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 // 색과 간격의 단일 기준.
 //
 // **primary 계열은 여기 없다.** 사용자가 고른 테마에 따라 바뀌기 때문에 theme-context의
@@ -23,6 +25,14 @@ export const colors = {
   sand: '#E9E1D6',
   danger: '#D64545',
 };
+
+/**
+ * 기억(기록) 화면의 제목과 한 줄에 쓰는 명조 글꼴.
+ *
+ * 계획 화면은 고딕, 기억 화면은 명조로 나눠 지금 어느 쪽을 보는지 글꼴로도 알게 한다
+ * (2026-11-29 리디자인 시안 "양면 데이북"). 마루부리를 앱에 넣기 전까지는 기기 기본 명조를 쓴다.
+ */
+export const memoryFont = Platform.select({ ios: 'AppleMyungjo', android: 'serif', default: 'serif' });
 
 export const radii = {
   sm: 10,

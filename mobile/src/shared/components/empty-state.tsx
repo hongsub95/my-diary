@@ -4,7 +4,8 @@ import { colors, spacing, type ThemePalette } from '@/shared/theme';
 import { useThemedStyles } from '@/shared/theme-context';
 
 type EmptyStateProps = {
-  icon: string;
+  /** 위쪽 둥근 칸에 넣을 글자. 없으면 칸을 그리지 않는다(기록 탭처럼 글만 두는 빈 상태) */
+  icon?: string;
   title: string;
   description?: string;
   actionLabel?: string;
@@ -24,9 +25,11 @@ export function EmptyState({
   const styles = useThemedStyles(createStyles);
   return (
     <View style={[styles.container, compact && styles.containerCompact]}>
-      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.visual, compact && styles.visualCompact]}>
-        <Text style={[styles.icon, compact && styles.iconCompact]}>{icon}</Text>
-      </View>
+      {icon ? (
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.visual, compact && styles.visualCompact]}>
+          <Text style={[styles.icon, compact && styles.iconCompact]}>{icon}</Text>
+        </View>
+      ) : null}
       <Text style={styles.title}>{title}</Text>
       {description ? <Text style={styles.description}>{description}</Text> : null}
       {actionLabel && onAction ? (

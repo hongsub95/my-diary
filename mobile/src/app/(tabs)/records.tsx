@@ -1,10 +1,11 @@
 import { useRouter } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
-import { FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Circle, Path } from 'react-native-svg';
 
-import { useDiaryFeed } from '@/features/diaries/diary-queries';
+import { useDiaryFeed, useOnThisDay } from '@/features/diaries/diary-queries';
 import type { RecordView } from '@/features/diaries/diary-adapter';
+import { FeaturedRecord, MonthHeading, OnThisDayCard, PendingDayCard, RecordTile } from '@/features/diaries/record-album';
 import { NIGHT_TEXT, NIGHT_TEXT_SHADOW } from '@/features/seasonal/scene-colors';
 import { SeasonalHeader } from '@/features/seasonal/seasonal-header';
 import { SnowCapped } from '@/features/seasonal/snow-cap';
@@ -15,101 +16,135 @@ import { LoadingScreen } from '@/shared/components/loading-screen';
 import { LoadingIndicator } from '@/shared/components/loading-indicator';
 import { EmptyState } from '@/shared/components/empty-state';
 import { getApiError } from '@/shared/api/api-error';
-import { colors, radii, spacing, typography, type ThemePalette } from '@/shared/theme';
-import { useTheme, useThemedStyles } from '@/shared/theme-context';
+import { colors, spacing } from '@/shared/theme';
+import { useThemedStyles } from '@/shared/theme-context';
+import { seoulDateKey } from '@/shared/utils/date';
 
-/** 가장 최근 기록은 큰 사진으로, 이어지는 기록은 앨범 속 작은 장면으로 보여 준다. */
-function RecordCard({ record, featured, onPress }: {
-  record: RecordView;
-  featured: boolean;
-  onPress: () => void;
-}) {
-  const palette = useTheme();
-  const styles = useThemedStyles(createStyles);
-  // 글 작성자는 함께한 사람 전체와 다르므로 역할을 명시한다.
-  const authors = record.authorNames.join(' · ');
+/** 앨범의 한 줄. 달 제목, 맨 위 큰 카드, 또는 두 칸짜리 줄이다. */
+type AlbumRow =
+  | { kind: 'month'; key: string; monthKey: string }
+  | { kind: 'featured'; key: string; record: RecordView }
+  | { kind: 'pair'; key: string; records: RecordView[] };
 
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.card, featured && styles.cardFeatured, pressed && styles.pressed]}>
-      {record.coverUrl ? (
-        <Image source={{ uri: record.coverUrl }} style={featured ? styles.featuredPhoto : styles.thumbnail} accessibilityLabel={record.title + ' 대표 사진'} accessibilityIgnoresInvertColors />
-      ) : (
-        <View style={[featured ? styles.featuredPhoto : styles.thumbnail, styles.emptyPhoto]}>
-          <View style={styles.emptyPhotoIcon}>
-            <SymbolView name={{ ios: 'square.and.pencil', android: 'edit_note', web: 'edit_note' }} size={featured ? 32 : 24} tintColor={palette.primaryDark} fallback={<Text style={styles.emptyPhotoMark}>▤</Text>} />
-          </View>
-          {featured && <><Text style={styles.emptyPhotoLabel}>{record.hasDiaryText ? '한 문장으로 남긴 하루' : '차곡차곡 남긴 하루'}</Text><Text style={styles.emptyPhotoDate}>{record.dateLabel}</Text></>}
-        </View>
-      )}
-      <View style={featured ? styles.featuredCopy : styles.cardCopy}>
-        {featured && <Text style={styles.featuredLabel}>최근 남긴 하루</Text>}
-        <Text style={styles.date}>{record.dateLabel}</Text>
-        <Text style={styles.cardTitle}>{record.title}</Text>
-        {record.excerpt ? <Text numberOfLines={featured ? 3 : 2} style={featured ? styles.quote : styles.cardNote}>{record.excerpt}</Text> : null}
-        {authors ? <Text style={styles.authors} numberOfLines={2}>글 · {authors}</Text> : null}
-        <View style={styles.metaRow}>
-          {record.placeCount > 0 && <View style={styles.metaItem}>
-            <SymbolView name={{ ios: 'mappin', android: 'location_on', web: 'location_on' }} size={13} tintColor={colors.muted} fallback={<Text style={styles.meta}>⌖</Text>} />
-            <Text style={styles.meta}>장소 {record.placeCount}곳</Text>
-          </View>}
-          {record.photoCount > 0 && <View style={styles.metaItem}>
-            <SymbolView name={{ ios: 'photo', android: 'image', web: 'image' }} size={13} tintColor={colors.muted} fallback={<Text style={styles.meta}>▧</Text>} />
-            <Text style={styles.meta}>사진 {record.photoCount}장</Text>
-          </View>}
-          {record.timelineCount > 0 && <View style={styles.metaItem}>
-            <SymbolView name={{ ios: 'clock', android: 'schedule', web: 'schedule' }} size={13} tintColor={colors.muted} fallback={<Text style={styles.meta}>◷</Text>} />
-            <Text style={styles.meta}>타임라인 {record.timelineCount}개</Text>
-          </View>}
-        </View>
-      </View>
-    </Pressable>
-  );
+/**
+ * 남긴 하루들을 앨범 줄로 바꾼다.
+ *
+ * @param records 최신순 기록(남기기 전 하루는 뺀 것)
+ *
+ * 가장 최근 하루는 폭을 꽉 채운 큰 카드로, 나머지는 달마다 두 칸씩 묶는다. 두 칸 줄이
+ * 달을 넘어가면 다른 달 하루가 한 줄에 섞이므로 달이 바뀌면 줄을 새로 시작한다.
+ */
+function buildAlbumRows(records: RecordView[]): AlbumRow[] {
+  const rows: AlbumRow[] = [];
+  let month = '';
+  let pair: RecordView[] = [];
+  const flush = () => {
+    if (pair.length) rows.push({ kind: 'pair', key: `pair-${pair[0].scheduleId}`, records: pair });
+    pair = [];
+  };
+  records.forEach((record, index) => {
+    const monthKey = record.dateKey.slice(0, 7);
+    if (monthKey !== month) {
+      flush();
+      month = monthKey;
+      rows.push({ kind: 'month', key: `month-${monthKey}`, monthKey });
+    }
+    if (index === 0) {
+      rows.push({ kind: 'featured', key: `featured-${record.scheduleId}`, record });
+      return;
+    }
+    pair.push(record);
+    if (pair.length === 2) flush();
+  });
+  flush();
+  return rows;
 }
 
-/** 완료한 하루를 최신순으로 훑으며 기존 커서로 다음 기록을 이어 받는다. */
+/**
+ * 기록 탭. 남긴 하루를 사진 앨범처럼 달마다 보여 준다(2026-11-29 리디자인 시안의 "일기 탭").
+ *
+ * 위에서부터 남기기 전 하루(기록으로 이어지게), 1년 전 오늘(있을 때만), 달별 앨범 순이다.
+ * 목록은 남기기 전 하루까지 한 번에 받아(include_pending) 화면에서 둘로 나눈다. 따로 부르면
+ * 같은 하루가 두 번 내려오고, 남기는 순간 두 목록을 함께 갱신해야 한다.
+ */
 export default function RecordsScreen() {
   const router = useRouter();
-  const palette = useTheme();
   const styles = useThemedStyles(createStyles);
-  const feed = useDiaryFeed();
+  const feed = useDiaryFeed({ includePending: true });
+  const onThisDay = useOnThisDay();
   // 계절 배경. 카드 밖 글씨만 밤 색으로 바꾸고 카드 안은 그대로 둔다.
   const seasonal = useSeasonalScreen('records');
   const dark = seasonal.onDarkSky;
   const { notice, showSnackbar, dismissSnackbar } = useSnackbar();
+  const thisYear = Number(seoulDateKey(new Date().toISOString()).slice(0, 4));
 
   if (feed.isLoading) return <LoadingScreen message="기록을 불러오고 있어요." />;
   if (feed.isError) return <ErrorState message={getApiError(feed.error).message} onRetry={() => feed.refetch()} />;
-  const records = feed.data?.pages.flatMap(page => page.records) ?? [];
+  const all = feed.data?.pages.flatMap(page => page.records) ?? [];
+  const pending = all.filter(record => record.phase === 'record_pending');
+  const kept = all.filter(record => record.phase !== 'record_pending');
+  const rows = buildAlbumRows(kept);
+  const openDay = (scheduleId: number) => router.push({ pathname: '/schedules/[id]', params: { id: scheduleId } });
 
   return (
     <View style={[styles.root, seasonal.full && styles.transparent]}>
     {/* 배경 장면은 탭 묶음 뒤에 한 장만 깔려 있다((tabs)/_layout.tsx). 화면은 비워 두어 그 장면을 보인다. */}
     <SafeAreaView edges={['top']} style={[styles.safeArea, seasonal.full && styles.transparent]}>
       <FlatList
-        data={records}
-        keyExtractor={record => String(record.scheduleId)}
+        data={rows}
+        keyExtractor={row => row.key}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
         ListHeaderComponent={
-          <>
-          {seasonal.showGreeting && <SeasonalHeader night={dark} onNotice={showSnackbar} />}
-          <View style={styles.heading}>
-            <View style={styles.headingIcon}>
-              <SymbolView name={{ ios: 'square.and.pencil', android: 'edit_note', web: 'edit_note' }} size={22} tintColor={palette.primaryDark} fallback={<Text style={styles.emptyPhotoMark}>▤</Text>} />
+          <View style={styles.header}>
+            {seasonal.showGreeting && <SeasonalHeader night={dark} onNotice={showSnackbar} />}
+            <View style={styles.titleRow}>
+              <Text accessibilityRole="header" style={[styles.title, dark && styles.titleNight]}>기록</Text>
+              {/* 지난 하루 찾기는 모아보기(검색·기간)로 보낸다. 기록 쪽을 고른 채로 연다. */}
+              <Pressable accessibilityRole="button" accessibilityLabel="지난 하루 찾기" onPress={() => router.push({ pathname: '/more/collection', params: { kind: 'records' } })} style={({ pressed }) => [styles.search, pressed && styles.pressed]}>
+                <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={dark ? NIGHT_TEXT.strong : colors.text} strokeWidth={1.75} strokeLinecap="round">
+                  <Circle cx="11" cy="11" r="6.5" />
+                  <Path d="m20 20-4.2-4.2" />
+                </Svg>
+              </Pressable>
             </View>
-            <View style={styles.headingCopy}><Text accessibilityRole="header" style={[styles.title, dark && styles.titleNight]}>기록</Text><Text style={[styles.description, dark && styles.descriptionNight]}>사진과 한 문장으로 쌓인 하루.</Text></View>
+            {pending.length > 0 && (
+              <SnowCapped show={seasonal.full} night={seasonal.night}>
+                <PendingDayCard record={pending[0]} others={pending.length - 1} onPress={() => openDay(pending[0].scheduleId)} />
+              </SnowCapped>
+            )}
+            {onThisDay.data && (
+              <SnowCapped show={seasonal.full} night={seasonal.night}>
+                <OnThisDayCard record={onThisDay.data} onPress={() => openDay(onThisDay.data!.scheduleId)} />
+              </SnowCapped>
+            )}
           </View>
-          </>
         }
-        renderItem={({ item, index }) => (
-          <SnowCapped show={seasonal.full} night={seasonal.night}>
-            <RecordCard record={item} featured={index === 0} onPress={() => router.push({ pathname: '/schedules/[id]', params: { id: item.scheduleId } })} />
-          </SnowCapped>
-        )}
+        renderItem={({ item }) => {
+          if (item.kind === 'month') return <MonthHeading monthKey={item.monthKey} thisYear={thisYear} dark={dark} />;
+          if (item.kind === 'featured') {
+            return (
+              <SnowCapped show={seasonal.full} night={seasonal.night}>
+                <View style={[styles.featuredCard, seasonal.full && styles.onScene]}><FeaturedRecord record={item.record} onPress={() => openDay(item.record.scheduleId)} /></View>
+              </SnowCapped>
+            );
+          }
+          return (
+            <SnowCapped show={seasonal.full} night={seasonal.night}>
+              <View style={[styles.pairCard, seasonal.full && styles.onScene]}>
+                {item.records.map(record => <RecordTile key={record.scheduleId} record={record} onPress={() => openDay(record.scheduleId)} />)}
+                {/* 홀수로 끝난 달은 빈 칸을 두어 마지막 칸이 두 배로 늘어나지 않게 한다. */}
+                {item.records.length === 1 && <View style={styles.pairSpacer} />}
+              </View>
+            </SnowCapped>
+          );
+        }}
         ListEmptyComponent={
-          <SnowCapped show={seasonal.full} night={seasonal.night}>
-            <View style={styles.emptyCard}><EmptyState icon="📖" title="아직 남긴 하루가 없어요" description="사진 한 장이나 한 문장으로 하루를 남겨 보세요." actionLabel="일정 보러 가기" onAction={() => router.push('/(tabs)/schedules')} /></View>
-          </SnowCapped>
+          pending.length === 0 ? (
+            <View style={styles.emptyCard}>
+              <EmptyState title="아직 남긴 하루가 없어요" description="하루를 보내고 나면 사진 한 장이나 한 줄로 남길 수 있어요." actionLabel="다가오는 하루 보기" onAction={() => router.push('/(tabs)/schedules')} />
+            </View>
+          ) : null
         }
         onEndReached={() => { if (feed.hasNextPage && !feed.isFetchingNextPage) feed.fetchNextPage(); }}
         onEndReachedThreshold={0.4}
@@ -121,39 +156,23 @@ export default function RecordsScreen() {
   );
 }
 
-const createStyles = (palette: ThemePalette) => StyleSheet.create({
+const createStyles = () => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   safeArea: { flex: 1, backgroundColor: colors.background },
   transparent: { backgroundColor: 'transparent' },
-  content: { padding: spacing.lg, paddingBottom: 132, paddingTop: spacing.xl },
-  heading: { alignItems: 'center', flexDirection: 'row', gap: spacing.md, marginBottom: spacing.xl },
-  headingIcon: { alignItems: 'center', backgroundColor: palette.primarySoft, borderRadius: radii.lg, height: 48, justifyContent: 'center', width: 48 },
-  headingCopy: { flex: 1 },
-  title: { color: colors.text, fontSize: typography.heading, fontWeight: typography.semibold },
-  description: { color: colors.muted, fontSize: typography.body, lineHeight: 22, marginTop: spacing.xs },
+  content: { gap: spacing.md, padding: spacing.lg, paddingBottom: 132, paddingTop: spacing.lg },
+  header: { gap: spacing.md, marginBottom: spacing.xs },
+  titleRow: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
+  // 탭 제목 하나만 크게 둔다. 예전의 분홍 아이콘 칸 + 설명 줄은 화면마다 똑같아 템플릿처럼 보였다.
+  title: { color: colors.text, fontSize: 34, fontWeight: '700', letterSpacing: -0.8, lineHeight: 42 },
   titleNight: { color: NIGHT_TEXT.strong, ...NIGHT_TEXT_SHADOW },
-  descriptionNight: { color: NIGHT_TEXT.muted, ...NIGHT_TEXT_SHADOW },
-  card: { alignItems: 'flex-start', backgroundColor: colors.surface, borderColor: colors.border, borderWidth: StyleSheet.hairlineWidth, borderRadius: radii.card, elevation: 2, flexDirection: 'row', gap: spacing.md, marginBottom: spacing.lg, padding: spacing.md, shadowColor: '#432F28', shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.04, shadowRadius: 14 },
-  cardFeatured: { alignItems: 'stretch', flexDirection: 'column', gap: 0, padding: spacing.sm },
-  pressed: { opacity: 0.8 },
-  thumbnail: { backgroundColor: colors.surfaceMuted, borderRadius: radii.md, height: 96, width: 88 },
-  featuredPhoto: { aspectRatio: 4 / 3, backgroundColor: colors.surfaceMuted, borderRadius: radii.lg, width: '100%' },
-  emptyPhoto: { alignItems: 'center', justifyContent: 'center', padding: spacing.sm },
-  emptyPhotoIcon: { alignItems: 'center', backgroundColor: palette.primarySoft, borderRadius: radii.lg, minHeight: 48, justifyContent: 'center', minWidth: 48, padding: spacing.sm },
-  emptyPhotoMark: { color: palette.primaryDark, fontSize: 22 },
-  emptyPhotoLabel: { color: colors.text, fontSize: typography.body, fontWeight: typography.semibold, marginTop: spacing.md, textAlign: 'center' },
-  emptyPhotoDate: { color: colors.muted, fontSize: 12, marginTop: spacing.xs, textAlign: 'center' },
-  cardCopy: { flex: 1, gap: spacing.xs, minWidth: 0, paddingVertical: spacing.xs },
-  featuredCopy: { gap: spacing.sm, padding: spacing.md },
-  featuredLabel: { color: palette.primaryDark, fontSize: 12, fontWeight: typography.semibold },
-  date: { color: colors.muted, fontSize: 12, lineHeight: 19 },
-  cardTitle: { color: colors.text, fontSize: typography.heading, fontWeight: typography.semibold, lineHeight: 26 },
-  cardNote: { color: colors.muted, fontSize: typography.body, lineHeight: 22 },
-  quote: { color: colors.text, fontSize: typography.body, fontWeight: typography.regular, lineHeight: 23 },
-  authors: { color: colors.muted, fontSize: 12, lineHeight: 19 },
-  metaRow: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs },
-  metaItem: { alignItems: 'center', flexDirection: 'row', gap: spacing.xs },
-  meta: { color: colors.muted, fontSize: 12, lineHeight: 19 },
-  emptyCard: { backgroundColor: colors.surface, borderRadius: radii.card, paddingVertical: spacing.md },
+  search: { alignItems: 'center', height: 44, justifyContent: 'center', width: 44 },
+  pressed: { opacity: 0.7 },
+  // 계절 배경 위에서도 앨범이 읽히도록 줄마다 종이 바탕을 깐다. 평소에는 바탕과 같은 색이라 보이지 않는다.
+  featuredCard: { backgroundColor: colors.background, borderRadius: 22 },
+  pairCard: { backgroundColor: colors.background, borderRadius: 18, flexDirection: 'row', gap: spacing.sm },
+  pairSpacer: { flex: 1 },
+  onScene: { padding: spacing.sm },
+  emptyCard: { backgroundColor: colors.surface, borderRadius: 22, paddingVertical: spacing.md },
   footer: { alignItems: 'center', paddingVertical: spacing.md },
 });

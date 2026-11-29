@@ -19,6 +19,9 @@ export type ListSpaceDiariesParams = {
   cursor?: string;
   /** 아직 기록이 없는 지난 하루도 포함할지 */
   includePending?: boolean;
+  /** 연도·월 필터(한국 시간 기준 한 달). 둘을 함께 준다 */
+  year?: number;
+  month?: number;
 };
 
 /**
@@ -31,11 +34,14 @@ export async function listSpaceDiaries({
   spaceId,
   cursor,
   includePending = false,
+  year,
+  month,
 }: ListSpaceDiariesParams): Promise<DiaryFeedResponse> {
   const response = await apiClient.get<DiaryFeedResponse>(`/spaces/${spaceId}/diaries`, {
     params: {
       cursor,
       ...(includePending ? { include_pending: true } : {}),
+      ...(year && month ? { year, month } : {}),
     },
   });
   return response.data;

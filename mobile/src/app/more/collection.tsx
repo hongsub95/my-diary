@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Redirect, useFocusEffect, useRouter } from 'expo-router';
+import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { DateSheet } from '@/shared/components/date-sheets/date-sheet';
@@ -22,7 +22,9 @@ export default function CollectionScreen() {
   const { status } = useAuth();
   const router = useRouter();
   const styles = useThemedStyles(createStyles);
-  const [kind, setKind] = useState<'schedules' | 'records'>('schedules');
+  // 기록 탭의 찾기 버튼은 kind=records로 열어 기록 쪽을 고른 채로 시작한다.
+  const params = useLocalSearchParams<{ kind?: string }>();
+  const [kind, setKind] = useState<'schedules' | 'records'>(params.kind === 'records' ? 'records' : 'schedules');
   const [filters, setFilters] = useState<Filters>(EMPTY);
   const [draft, setDraft] = useState<Filters>(EMPTY);
   const [dateTarget, setDateTarget] = useState<'from' | 'to' | null>(null);
