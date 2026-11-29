@@ -123,14 +123,12 @@ select:focus-visible {
   padding-left: 2px;
 }
 
-.home-page__eyebrow,
-.records-page__eyebrow {
+.home-page__eyebrow {
   font-size: 11px;
   letter-spacing: 0.02em;
 }
 
-.home-page__title,
-.records-page__title {
+.home-page__title {
   margin-top: 8px;
   font-family: inherit;
   font-size: var(--font-size-heading);
@@ -138,13 +136,6 @@ select:focus-visible {
   line-height: 1.5;
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
-}
-
-.records-page__subtitle {
-  max-width: 28rem;
-  margin-top: 10px;
-  color: var(--daybook-ink-soft);
-  line-height: 1.65;
 }
 
 /* Home keeps the next action and place ahead of decoration. */
@@ -250,96 +241,7 @@ select:focus-visible {
   align-self: center;
 }
 
-/* Record feed: photos and excerpts retain the first visual priority. */
-.records-list {
-  gap: 18px;
-  margin-top: 24px;
-}
-
-.record-card {
-  position: relative;
-  grid-template-columns: 112px minmax(0, 1fr);
-  gap: 15px;
-  padding: 11px;
-  overflow: hidden;
-  border: 0;
-  border-radius: var(--daybook-radius-card);
-  background: var(--daybook-paper);
-  box-shadow: var(--daybook-shadow-card);
-  transition: transform 160ms ease, box-shadow 160ms ease;
-}
-
-.record-card:hover {
-  background: var(--daybook-paper);
-  box-shadow: var(--shadow-md);
-  transform: translateY(-1px);
-}
-
-.record-card--featured {
-  grid-template-columns: minmax(0, 1fr);
-  border-radius: var(--daybook-radius-card);
-}
-
-.record-card__photo {
-  height: 112px;
-  border-radius: 18px;
-}
-
-.record-card--featured .record-card__photo {
-  height: auto;
-  aspect-ratio: 4 / 3;
-  border-radius: 0;
-}
-
-.record-card__body {
-  gap: 6px;
-  padding-right: 5px;
-}
-
-.record-card--featured .record-card__body {
-  padding: 20px 22px 23px;
-  gap: 8px;
-}
-
-.record-card__meta {
-  color: var(--color-primary-text);
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.record-card__title,
-.record-card--featured .record-card__title {
-  font-family: inherit;
-  font-size: var(--font-size-emphasis);
-  font-weight: var(--font-weight-semibold);
-  line-height: 1.4;
-}
-
-.record-card--featured .record-card__title {
-  font-size: var(--font-size-heading);
-}
-
-.record-card__photo--empty { background: var(--daybook-paper-muted); color: var(--color-primary-text); }
-.record-card--featured .record-card__photo--empty { aspect-ratio: 16 / 7; }
-.record-card__title, .record-card__meta { overflow-wrap: anywhere; }
-
-.record-card__excerpt,
-.record-card--featured .record-card__excerpt {
-  font-family: inherit;
-  line-height: 1.65;
-}
-
-.record-card__footer {
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.record-card__footer > span {
-  padding: 4px 8px;
-  border-radius: 999px;
-  background: var(--daybook-paper-muted);
-  color: var(--color-text-secondary);
-}
+/* 기록 화면은 2026-11-29 리디자인으로 records.css가 직접 그린다(사진 앨범). 여기서 덮어쓰지 않는다. */
 
 /* Plans, calendar and settings use the same soft album frame. */
 .slist-page__header,
@@ -591,32 +493,11 @@ select:focus-visible {
     padding: 54px 36px 60px;
   }
 
-  .records-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-  }
-
-  .record-card--featured {
-    grid-row: span 2;
-    grid-column: auto;
-  }
-
-  .record-card--featured .record-card__photo { height: auto; }
 }
 
 @media (max-width: 380px) {
-  .record-card {
-    grid-template-columns: 96px minmax(0, 1fr);
-  }
-
-  .record-card__photo {
-    height: 96px;
-  }
-
   .home-page, .records-page, .slist-page__body, .more-page__body { padding-right: 16px; padding-left: 16px; }
   .home-card { padding: 20px; }
-  .record-card--featured { grid-template-columns: minmax(0, 1fr); }
-  .record-card--featured .record-card__photo { height: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {

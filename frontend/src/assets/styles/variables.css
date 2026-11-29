@@ -55,6 +55,10 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 
   /* Typography */
+  /* 기억(기록) 화면의 제목과 한 줄에 쓰는 명조. 계획은 고딕, 기억은 명조로 나눈다
+     (2026-11-29 리디자인 "양면 데이북"). 마루부리를 넣기 전까지 기기 명조를 쓴다. */
+  --font-memory: 'MaruBuri', 'Nanum Myeongjo', 'AppleMyungjo', 'Batang', serif;
+
   --font-size-body: 14px;
   --font-size-emphasis: 16px;
   --font-size-heading: 18px;

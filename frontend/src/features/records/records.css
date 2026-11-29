@@ -1,150 +1,273 @@
+/* 기록 화면 (2026-11-29 리디자인 시안 "일기 탭"). 사진이 주인공인 달별 앨범이다. */
+
 .records-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
   min-height: 100%;
-  padding: 24px 16px 32px;
+  padding: 20px 16px 32px;
   background: var(--color-bg);
+  word-break: keep-all;
 }
 
-.records-page__eyebrow {
-  color: var(--color-primary-text);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.11em;
+.records-page__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
+/* 탭 제목 하나만 크게. 예전의 머리말·설명 줄은 없앴다. */
 .records-page__title {
-  margin-top: 6px;
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: var(--font-size-heading);
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: -0.03em;
+  color: var(--color-text-primary);
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: -0.8px;
+  line-height: 42px;
 }
 
-.records-page__subtitle {
-  margin-top: 6px;
-  color: var(--color-text-secondary);
-  font-size: 13px;
+.records-page__search {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text-primary);
+  cursor: pointer;
 }
+
+.records-page__search:hover { background: var(--color-surface-hover); }
 
 .records-page__status {
-  margin-top: 24px;
   color: var(--color-text-secondary);
   font-size: 14px;
 }
 
-.records-page__status--error {
-  color: var(--color-danger);
+.records-page__status--error { color: var(--color-danger); }
+
+.record-meta {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 17px;
 }
 
-/* ── 목록 ── */
-.records-list {
-  display: grid;
+/* ── 남기기 전 하루: 진한 잉크 카드. 글자 대비 #F4B8C4 9.2:1, #D9D1CB 10:1 ── */
+.records-pending {
+  display: flex;
+  align-items: center;
   gap: 12px;
-  margin-top: 22px;
-}
-
-.record-card {
-  display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
-  gap: 12px;
-  padding: 10px;
-  border: 1px solid var(--color-border);
+  padding: 20px;
   border-radius: var(--radius-xl);
-  background: var(--color-surface);
-  text-align: left;
-  transition: background 0.12s;
+  background: var(--color-text-primary);
 }
 
-.record-card:hover {
+.records-pending__copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.records-pending__eyebrow { color: #F4B8C4; font-size: 12px; font-weight: 700; }
+.records-pending__title { color: var(--color-bg); font-size: 18px; font-weight: 700; line-height: 24px; }
+.records-pending__body { color: #D9D1CB; font-size: 13px; }
+
+.records-pending__button {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--color-bg);
+  color: var(--color-text-primary);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* ── 1년 전 오늘 ── */
+.records-onthisday {
+  position: relative;
+  display: flex;
+  height: 180px;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-xl);
+  background: var(--color-surface-hover);
+  text-align: left;
+  cursor: pointer;
+}
+
+.records-onthisday img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* 사진 위 글자를 읽히게 하는 아래쪽 그림자 */
+.records-onthisday:not(.records-onthisday--paper)::after,
+.record-featured__photo::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(22, 19, 18, 0) 40%, rgba(22, 19, 18, 0.62) 100%);
+  content: '';
+}
+
+.records-onthisday--paper { background: var(--color-primary-light); }
+
+.records-onthisday__copy {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 20px;
+}
+
+.records-onthisday__eyebrow { color: #FFFFFF; font-size: 12px; font-weight: 700; }
+.records-onthisday__title { color: #FFFFFF; font-family: var(--font-memory); font-size: 22px; font-weight: 700; line-height: 29px; }
+.records-onthisday--paper .records-onthisday__eyebrow { color: var(--color-primary-text); }
+.records-onthisday--paper .records-onthisday__title { color: var(--color-text-primary); }
+
+/* ── 앨범 ── */
+.records-month {
+  margin-top: 8px;
+  color: var(--color-text-primary);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.records-album-row { border-radius: 18px; }
+
+.records-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 8px;
+}
+
+.record-featured,
+.record-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.record-featured:hover,
+.record-tile:hover { opacity: 0.88; }
+
+.record-featured__photo {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
   background: var(--color-surface-hover);
 }
 
-/* 맨 위 카드는 사진을 위로 크게 깔아 그날의 장면을 먼저 보여준다. */
-.record-card--featured {
-  grid-template-columns: minmax(0, 1fr);
-  padding: 0;
-  overflow: hidden;
-}
-
-.record-card__photo {
+.record-featured__photo img {
   width: 100%;
-  height: 92px;
-  border-radius: var(--radius-lg);
+  height: 100%;
   object-fit: cover;
-  background: var(--color-sand);
 }
 
-.record-card--featured .record-card__photo {
-  height: 220px;
-  border-radius: 0;
-}
-
-.record-card__photo--empty {
-  display: grid;
-  place-items: center;
-  color: var(--color-text-disabled);
-}
-
-.record-card__body {
+.record-featured__copy {
+  position: absolute;
+  right: 20px;
+  bottom: 20px;
+  left: 20px;
+  z-index: 1;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  min-width: 0;
-  gap: 3px;
+  gap: 4px;
+  color: #FFFFFF;
 }
 
-.record-card--featured .record-card__body {
-  padding: 16px;
-  gap: 5px;
+.record-featured__title { font-family: var(--font-memory); font-size: 24px; font-weight: 700; line-height: 31px; }
+.record-featured__meta { font-size: 12px; }
+.record-featured__title-on-paper { font-family: var(--font-memory); font-size: 20px; font-weight: 700; }
+
+.record-featured__line {
+  padding: 0 2px;
+  font-family: var(--font-memory);
+  font-size: 16px;
+  line-height: 25px;
 }
 
-.record-card__meta {
-  color: var(--color-text-secondary);
-  font-size: 11px;
+.record-tile__photo {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 18px;
+  object-fit: cover;
+  background: var(--color-surface-hover);
 }
 
-.record-card__title {
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.record-card--featured .record-card__title {
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: var(--font-size-emphasis);
-  font-weight: 400;
-}
-
-.record-card__excerpt {
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  /* 발췌는 서버가 이미 80자로 잘라 보내지만, 좁은 화면에서 두 줄이 넘지 않게 한 번 더 자른다. */
+.record-tile__title {
+  margin-top: 2px;
   overflow: hidden;
+  font-family: var(--font-memory);
+  font-size: 15px;
+  font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.record-card--featured .record-card__excerpt {
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: 13px;
-  line-height: 1.6;
-  white-space: normal;
-}
-
-.record-card__footer {
+/* ── 사진 없는 하루의 글자 포스터 ── */
+.record-poster {
+  position: relative;
   display: flex;
-  gap: 10px;
-  margin-top: 4px;
-  color: var(--color-text-disabled);
-  font-size: 11px;
-}
-
-.record-card__footer span {
-  display: inline-flex;
+  width: 100%;
+  box-sizing: border-box;
+  aspect-ratio: 1;
   align-items: center;
-  gap: 3px;
+  padding: 12px;
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--color-primary-light);
 }
 
-.record-card__footer svg {
-  stroke: currentColor;
+.record-poster--wide { aspect-ratio: 4 / 3; padding: 20px; border-radius: var(--radius-xl); }
+
+.record-poster__line {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--color-text-primary);
+  font-family: var(--font-memory);
+  font-size: 16px;
+  line-height: 25px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+}
+
+.record-poster--wide .record-poster__line { font-size: 22px; line-height: 33px; -webkit-line-clamp: 4; }
+
+.record-poster__stamp {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: grid;
+  width: 40px;
+  height: 40px;
+  box-sizing: border-box;
+  place-items: center;
+  border: 1.5px solid var(--color-primary-text);
+  border-radius: 50%;
+  color: var(--color-primary-text);
+  font-size: 10px;
+  font-weight: 700;
+  transform: rotate(-10deg);
 }
 
 /* ── 더 보기 ── */
@@ -152,7 +275,7 @@
   display: block;
   width: 100%;
   min-height: 48px;
-  margin-top: 16px;
+  margin-top: 8px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
@@ -160,18 +283,4 @@
   font-weight: 600;
 }
 
-.records-page__more:disabled {
-  opacity: 0.6;
-}
-
-/* 넓은 화면에서는 카드를 2열로 편다. 웹은 지난 기록을 넓게 훑는 용도다
-   (docs/UX_INFORMATION_ARCHITECTURE_SPEC.md 6절). */
-@media (min-width: 768px) {
-  .records-list {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .record-card--featured {
-    grid-column: 1 / -1;
-  }
-}
+.records-page__more:disabled { opacity: 0.6; }

@@ -1,82 +1,68 @@
+import { Fragment } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Icon } from '../../shared/components/Icon'
 import { EmptyState } from '../../shared/components/EmptyState'
-import bookOpenRaw from '../../assets/icons/book-open.svg?raw'
-import mapPinRaw from '../../assets/icons/map-pin.svg?raw'
-import { useDiaryFeed } from '../../shared/api/queries'
+import searchRaw from '../../assets/icons/search.svg?raw'
+import { useDiaryFeed, useOnThisDay } from '../../shared/api/queries'
 import { getApiErrorMessage } from '../../shared/api/apiError'
+import { FeaturedRecord, MonthHeading, OnThisDayCard, PendingDayCard, RecordTile } from './RecordAlbum'
 import './records.css'
 
 /**
- * 기록 카드 하나.
+ * 남긴 하루들을 달별 묶음으로 바꾼다.
  *
- * @param {object} props
- * @param {object} props.record 화면용 기록 모델 (diaryAdapter)
- * @param {boolean} props.featured 목록 맨 위 큰 카드인지
- * @param {() => void} props.onOpen 카드를 눌렀을 때
+ * @param {Array} records 최신순 기록(남기기 전 하루는 뺀 것)
+ * @returns {Array<{monthKey: string, featured: object|null, tiles: Array}>}
+ *
+ * 가장 최근 하루는 폭을 꽉 채운 큰 카드로, 나머지는 달마다 두 칸 격자로 둔다. 격자를 달마다
+ * 따로 두어 한 줄에 다른 달 하루가 섞이지 않게 한다.
  */
-function RecordCard({ record, featured, onOpen }) {
-  // 함께한 사람을 날짜 옆에 붙인다. 제품 정체성상 "언제, 누구와"가 제목보다 먼저다
-  // (docs/UX_IDENTITY_REDIRECTION_SPEC.md 8절).
-  const people = record.authorNames.length > 0 ? record.authorNames.join(' · ') : null
-
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className={`record-card${featured ? ' record-card--featured' : ''}`}
-    >
-      {record.coverUrl ? (
-        <img src={record.coverUrl} alt="" className="record-card__photo" loading="lazy" />
-      ) : (
-        // 사진 없이 글이나 타임라인만 남긴 하루도 기록이다. 자리를 비우지 않고 표시한다.
-        <span className="record-card__photo record-card__photo--empty">
-          <Icon raw={bookOpenRaw} size={featured ? 28 : 20} />
-        </span>
-      )}
-
-      <span className="record-card__body">
-        <span className="record-card__meta">
-          {record.dateLabel}
-          {people && ` · ${people}`}
-        </span>
-        <strong className="record-card__title">{record.title}</strong>
-        {record.excerpt && <span className="record-card__excerpt">{record.excerpt}</span>}
-        <span className="record-card__footer">
-          {record.placeCount > 0 && (
-            <span>
-              <Icon raw={mapPinRaw} size={13} />
-              {record.placeCount}곳
-            </span>
-          )}
-          {record.photoCount > 0 && <span>사진 {record.photoCount}</span>}
-          {record.timelineCount > 0 && <span>기록 {record.timelineCount}</span>}
-        </span>
-      </span>
-    </button>
-  )
+function groupByMonth(records) {
+  const months = []
+  records.forEach((record, index) => {
+    const monthKey = record.dateKey.slice(0, 7)
+    let month = months[months.length - 1]
+    if (!month || month.monthKey !== monthKey) {
+      month = { monthKey, featured: null, tiles: [] }
+      months.push(month)
+    }
+    if (index === 0) month.featured = record
+    else month.tiles.push(record)
+  })
+  return months
 }
 
 /**
- * 기록 탭. 완료한 하루를 최신순으로 훑는 화면이다.
+ * 기록 화면. 남긴 하루를 사진 앨범처럼 달마다 보여 준다(2026-11-29 리디자인 시안의 "일기 탭",
+ * 모바일 기록 탭과 같은 구성).
  *
- * 예정된 하루는 여기 오지 않는다. 계획은 일정 탭, 기억은 기록 탭으로 역할을 나눈다
- * (docs/UX_INFORMATION_ARCHITECTURE_SPEC.md 2절).
+ * 위에서부터 남기기 전 하루(기록으로 이어지게), 1년 전 오늘(있을 때만), 달별 앨범 순이다.
+ * 목록은 남기기 전 하루까지 한 번에 받아(include_pending) 화면에서 둘로 나눈다. 따로 부르면
+ * 같은 하루가 두 번 내려오고, 남기는 순간 두 목록을 함께 갱신해야 한다.
  */
 export default function RecordsPage() {
   const navigate = useNavigate()
   const { data, isPending, isError, error, fetchNextPage, hasNextPage, isFetchingNextPage } =
-    useDiaryFeed()
+    useDiaryFeed({ includePending: true })
+  const onThisDay = useOnThisDay()
+  const thisYear = Number(new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date()).slice(0, 4))
 
   // 커서로 이어 받은 페이지들을 한 줄로 편다. 화면은 페이지 경계를 알 필요가 없다.
-  const records = data?.pages.flatMap((page) => page.records) ?? []
+  const all = data?.pages.flatMap((page) => page.records) ?? []
+  const pending = all.filter((record) => record.phase === 'record_pending')
+  const kept = all.filter((record) => record.phase !== 'record_pending')
+  const months = groupByMonth(kept)
+  const openDay = (scheduleId) => navigate(`/schedules/${scheduleId}`)
 
   return (
     <div className="records-page">
       <header className="records-page__header">
-        <p className="records-page__eyebrow">MY DAYBOOK</p>
-        <h1 className="records-page__title">우리가 보낸 하루들</h1>
-        <p className="records-page__subtitle">날짜보다 장면으로 먼저 기억해 보세요.</p>
+        {/* 탭 제목 하나만 크게 둔다. 예전의 영문 머리말·설명 줄은 화면마다 반복돼 템플릿처럼 보였다. */}
+        <h1 className="records-page__title">기록</h1>
+        {/* 지난 하루 찾기는 모아보기(검색·기간)로 보낸다. 기록 쪽을 고른 채로 연다. */}
+        <button type="button" className="records-page__search" aria-label="지난 하루 찾기" onClick={() => navigate('/more/collection?kind=records')}>
+          <Icon raw={searchRaw} size={22} />
+        </button>
       </header>
 
       {isPending && <p className="records-page__status">기록을 불러오고 있어요.</p>}
@@ -87,29 +73,38 @@ export default function RecordsPage() {
         </p>
       )}
 
-      {!isPending && !isError && records.length === 0 && (
+      {pending.length > 0 && (
+        <PendingDayCard record={pending[0]} others={pending.length - 1} onOpen={() => openDay(pending[0].scheduleId)} />
+      )}
+
+      {onThisDay.data && <OnThisDayCard record={onThisDay.data} onOpen={() => openDay(onThisDay.data.scheduleId)} />}
+
+      {!isPending && !isError && kept.length === 0 && pending.length === 0 && (
         <EmptyState
-          icon={bookOpenRaw}
           title="아직 남긴 하루가 없어요"
-          description="사진 한 장이나 한 문장으로 하루를 남겨 보세요."
-          actionLabel="일정 보러 가기"
+          description="하루를 보내고 나면 사진 한 장이나 한 줄로 남길 수 있어요."
+          actionLabel="다가오는 하루 보기"
           onAction={() => navigate('/schedules')}
         />
       )}
 
-      {records.length > 0 && (
-        <div className="records-list">
-          {records.map((record, index) => (
-            <RecordCard
-              key={record.scheduleId}
-              record={record}
-              // 맨 위 하나만 크게 보여준다. 가장 최근 하루를 장면으로 먼저 보게 한다.
-              featured={index === 0}
-              onOpen={() => navigate(`/schedules/${record.scheduleId}`)}
-            />
-          ))}
-        </div>
-      )}
+      {months.map((month) => (
+        <Fragment key={month.monthKey}>
+          <MonthHeading monthKey={month.monthKey} thisYear={thisYear} />
+          {month.featured && (
+            <div className="records-album-row">
+              <FeaturedRecord record={month.featured} onOpen={() => openDay(month.featured.scheduleId)} />
+            </div>
+          )}
+          {month.tiles.length > 0 && (
+            <div className="records-album-row records-grid">
+              {month.tiles.map((record) => (
+                <RecordTile key={record.scheduleId} record={record} onOpen={() => openDay(record.scheduleId)} />
+              ))}
+            </div>
+          )}
+        </Fragment>
+      ))}
 
       {hasNextPage && (
         <button

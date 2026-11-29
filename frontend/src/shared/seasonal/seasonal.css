@@ -211,7 +211,7 @@
 
 .app-layout--season-night :is(
   .slist-page__heading, .slist-section__title,
-  .records-page__title, .records-page__status,
+  .records-page__title, .records-page__status, .records-month, .records-page__search,
   .home-page__title, .home-page__status,
   .more-page__heading, .more-group__title
 ) {
@@ -220,25 +220,25 @@
 }
 
 .app-layout--season-night :is(
-  .records-page__subtitle, .more-page__brand, .more-group__header > span,
+  .more-page__brand, .more-group__header > span,
   .more-logout, .more-account__separator, .more-signature
 ) {
   color: var(--season-night-muted);
   text-shadow: var(--season-night-shadow);
 }
 
-.app-layout--season-night :is(.records-page__eyebrow, .home-page__eyebrow, .more-page__brand span) {
+.app-layout--season-night :is(.home-page__eyebrow, .more-page__brand span) {
   color: var(--season-night-accent);
   text-shadow: var(--season-night-shadow);
 }
 
 /* ── 카드 윗변에 쌓인 눈. 가운데가 두툼하고 양 끝은 흐리게 사라진다. ── */
 
-.app-layout--season :is(.slist-card, .slist-page__records, .record-card, .all-menu-panel, .more-menu, .calendar-header, .bottom-nav) {
+.app-layout--season :is(.slist-card, .slist-page__records, .records-pending, .records-album-row, .all-menu-panel, .more-menu, .calendar-header, .bottom-nav) {
   position: relative;
 }
 
-.app-layout--season :is(.slist-card, .slist-page__records, .record-card, .all-menu-panel, .more-menu, .calendar-header, .bottom-nav)::before {
+.app-layout--season :is(.slist-card, .slist-page__records, .records-pending, .records-album-row, .all-menu-panel, .more-menu, .calendar-header, .bottom-nav)::before {
   position: absolute;
   top: -8px;
   right: 16px;
@@ -253,7 +253,7 @@
 }
 
 /* 낮 하늘은 밝아서 흰 눈이 묻힌다. 옅은 윤곽을 준다. */
-.app-layout--season:not(.app-layout--season-night) :is(.slist-card, .slist-page__records, .record-card, .all-menu-panel, .more-menu, .calendar-header, .bottom-nav)::before {
+.app-layout--season:not(.app-layout--season-night) :is(.slist-card, .slist-page__records, .records-pending, .records-album-row, .all-menu-panel, .more-menu, .calendar-header, .bottom-nav)::before {
   filter: drop-shadow(0 -1px 1.5px rgba(90, 115, 150, 0.4));
 }
 
@@ -262,8 +262,14 @@
 
 /* 눈이 카드 밖으로 올라오도록 잘라내기를 푼다. 카드 안 내용은 원래 카드 안에 있으므로
  * 보이는 것은 그대로다. 메뉴는 누를 때 바탕이 모서리 밖으로 비치지 않게 첫·끝 줄만 둥글린다. */
-.app-layout--season :is(.record-card, .all-menu-panel, .more-menu, .calendar-header) {
+.app-layout--season :is(.all-menu-panel, .more-menu, .calendar-header) {
   overflow: visible;
+}
+
+/* 기록 앨범은 사진 아래 제목이 하늘 위에 놓이면 읽히지 않는다. 줄마다 종이 바탕을 깐다. */
+.app-layout--season .records-album-row {
+  padding: 10px;
+  background: var(--color-bg);
 }
 
 .app-layout--season .more-menu > :last-child > .more-menu__item,

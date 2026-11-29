@@ -12,17 +12,20 @@ import { apiClient } from './client'
  * @param {string} [params.cursor] 이전 응답의 next_cursor. 없으면 처음부터
  * @param {number} [params.limit] 한 페이지 개수 (1~50)
  * @param {boolean} [params.includePending] 아직 기록이 없는 지난 하루도 포함할지
+ * @param {number} [params.year] 연도 필터(한국 시간 기준 한 달). month와 함께 준다
+ * @param {number} [params.month] 월 필터
  * @returns {Promise<{items: Array, next_cursor: string|null}>}
  *
  * cursor는 서버가 준 값을 **해석하지 말고 그대로** 돌려준다. 내용을 뜯어보기 시작하면
  * 서버가 정렬 기준을 바꿀 때 화면이 함께 깨진다.
  */
-export async function listSpaceDiaries({ spaceId, cursor, limit, includePending = false }) {
+export async function listSpaceDiaries({ spaceId, cursor, limit, includePending = false, year, month }) {
   const { data } = await apiClient.get(`/spaces/${spaceId}/diaries`, {
     params: {
       cursor,
       limit,
       ...(includePending ? { include_pending: true } : {}),
+      ...(year && month ? { year, month } : {}),
     },
   })
   return data
