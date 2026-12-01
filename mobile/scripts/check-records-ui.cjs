@@ -9,6 +9,7 @@
 // 4. 달마다 제목이 붙고, 가장 최근 하루는 큰 카드, 나머지는 두 칸 앨범이다
 // 5. 사진 없는 하루는 그날의 한 줄(없으면 흐름 수)을 크게 쓴 포스터다
 // 6. 찾기 버튼은 모아보기를 "기록" 쪽을 고른 채로 연다
+// 7. 1년 전 오늘 카드의 [다시 가기]: 지난 날짜는 막고, 고른 날에 원래 시각·길이로 복제한 뒤 새 하루로 간다
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { mkdir } = require('node:fs/promises');
@@ -37,6 +38,14 @@ const feed = [
   item(505, '2026-11-20', '퇴근 후 서촌', 'recorded', { timeline: 2 }),
 ];
 const lastYear = [item(401, '2025-12-14', '망원에서 보낸 하루', 'recorded', { photo: 3 })];
+// 복제로 생긴 새 하루. 원본(12:00~18:00 KST)과 같은 시각으로 2026-12-20에 잡힌다.
+const created = {
+  id: 900, space_id: space.id, space_name: space.name, title: '망원에서 보낸 하루', description: null,
+  start_at: '2026-12-20T03:00:00Z', end_at: '2026-12-20T09:00:00Z', status: 'planned', completed_at: null,
+  created_by: { id: 1, nickname: '하루' }, place_count: 0, has_diary: false, experience_phase: 'upcoming',
+  record_summary: { has_content: false, has_diary_text: false, photo_count: 0, timeline_count: 0, cover_thumbnail_url: null, diary_excerpt: null },
+  places: [],
+};
 
 (async () => {
   await mkdir(artifacts, { recursive: true });
@@ -69,6 +78,7 @@ const lastYear = [item(401, '2025-12-14', '망원에서 보낸 하루', 'recorde
       return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: SCENES[id] });
     });
     const feedRequests = [];
+    const duplicateRequests = [];
     await context.route('**/api/v1/**', async route => {
       const request = route.request();
       const url = new URL(request.url());
@@ -85,6 +95,10 @@ const lastYear = [item(401, '2025-12-14', '망원에서 보낸 하루', 'recorde
           data = { items: url.searchParams.get('year') ? lastYear : feed, next_cursor: null };
         }
         else if (/\/schedules\/collection$/.test(routePath)) data = { items: [], next_cursor: null };
+        else if (routePath === '/schedules/401/duplicate') { duplicateRequests.push(JSON.parse(request.postData())); data = created; }
+        else if (routePath === '/schedules/900') data = created;
+        else if (/^\/schedules\/\d+\/diary\/photos$/.test(routePath)) data = { photos: [] };
+        else if (routePath === '/schedules/502') data = { ...created, id: 502, title: '을지로 노포 투어', start_at: '2026-12-10T03:00:00Z', end_at: '2026-12-10T09:00:00Z', status: 'completed', completed_at: '2026-12-10T09:00:00Z', experience_phase: 'recorded' };
         else if (routePath.startsWith('/spaces/')) data = space;
       }
       await route.fulfill({ status, headers, contentType: 'application/json', body: status === 204 ? undefined : JSON.stringify(data) });
@@ -92,6 +106,8 @@ const lastYear = [item(401, '2025-12-14', '망원에서 보낸 하루', 'recorde
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
+    // 개발 경고 중 실제 문제를 뜻하는 것(버튼 중첩, 빈 조회 결과)은 실패로 본다.
+    page.on('console', message => { if (/Affected query key|cannot contain a nested/.test(message.text())) errors.push(message.text().slice(0, 200)); });
     await page.clock.install({ time: new Date('2026-12-14T03:00:00Z') });
 
     await page.goto(origin + '/records');
@@ -132,6 +148,26 @@ const lastYear = [item(401, '2025-12-14', '망원에서 보낸 하루', 'recorde
     // 기록 쪽에서만 검색창 안내가 '일기 내용'까지 말한다.
     await expect(page.getByPlaceholder('제목, 장소, 일기 내용 검색')).toBeVisible({ timeout: 30000 });
     console.log('Search: opens the collection with records selected.');
+
+    // 7. 다시 가기
+    await page.goto(origin + '/records');
+    await page.getByRole('button', { name: '망원에서 보낸 하루, 같은 코스로 다시 가기' }).click();
+    await expect(page.getByText('언제 다시 갈까요?')).toBeVisible();
+    await page.getByRole('button', { name: /^2026년 12월 13일/ }).click();
+    await expect(page.getByText('다시 갈 날은 오늘이나 그 뒤로 골라 주세요.')).toBeVisible();
+    assert.equal(duplicateRequests.length, 0, 'past day is not duplicated');
+    await page.getByRole('button', { name: '망원에서 보낸 하루, 같은 코스로 다시 가기' }).click();
+    await page.getByRole('button', { name: /^2026년 12월 20일/ }).click();
+    await expect(page.getByText('같은 코스로 새 하루를 만들었어요.')).toBeVisible({ timeout: 30000 });
+    assert.deepEqual(duplicateRequests, [{ start_at: '2026-12-20T03:00:00.000Z', end_at: '2026-12-20T09:00:00.000Z' }]);
+    await page.screenshot({ path: path.join(artifacts, 'repeat-created.png') });
+    // 새로 만든(다가오는) 하루에는 다시 가기가 없다.
+    await expect(page.getByRole('button', { name: /같은 코스로 다시 가기$/ })).toHaveCount(0);
+    // 지난 하루 상세에는 제목 아래에 있다.
+    await page.goto(origin + '/schedules/502');
+    await expect(page.getByRole('button', { name: '을지로 노포 투어, 같은 코스로 다시 가기' })).toBeVisible({ timeout: 30000 });
+    await page.screenshot({ path: path.join(artifacts, 'repeat-detail.png') });
+    console.log('Repeat: past day blocked, same time on the picked day, lands on the new day; detail shows it only for past days.');
 
     assert.deepEqual(errors, []);
     console.log(`screenshots: ${artifacts}`);

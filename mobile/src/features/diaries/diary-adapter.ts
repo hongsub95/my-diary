@@ -19,6 +19,9 @@ export type RecordView = {
   title: string;
   dateKey: string;
   dateLabel: string;
+  /** 원래 시작·종료 시각(UTC ISO). 같은 코스로 다시 갈 때 시각과 길이를 옮겨 쓴다 */
+  startAt: string;
+  endAt: string;
   phase: string;
   placeCount: number;
   /** 본문을 쓴 사람들. 사진만 남긴 하루는 빈 배열이다 */
@@ -50,6 +53,8 @@ export function toRecordView(item: DiaryFeedItem): RecordView {
     title: item.title,
     dateKey: seoulDateKey(item.sorted_at),
     dateLabel: dateLabelFormatter.format(new Date(item.sorted_at)),
+    startAt: item.start_at,
+    endAt: item.end_at,
     phase: item.experience_phase,
     placeCount: item.place_count,
     authorNames: item.authors.map((author) => author.nickname),

@@ -9,6 +9,7 @@ import { KakaoMap } from '@/features/places/kakao-map';
 import { OptimizeSuggestion } from '@/features/schedules/optimize-suggestion';
 import { PlaceNoteEditor } from '@/features/schedules/place-note-editor';
 import { useSchedule, useScheduleActions } from '@/features/schedules/schedule-queries';
+import { RepeatCourseButton } from '@/features/schedules/repeat-course';
 import type { SchedulePlaceView } from '@/features/schedules/schedule-adapter';
 import { getApiError } from '@/shared/api/api-error';
 import { moveItem } from '@/shared/utils/reorder';
@@ -323,6 +324,12 @@ export default function ScheduleDetailScreen() {
           </Text>
           <Text style={styles.title}>{day.title}</Text>
           <Text style={styles.when}>{scheduleWhen(day)}</Text>
+          {/* 지나간 하루(취소한 하루 포함)에서 다음 계획으로 이어지는 문. 어느 탭을 보든 보이게 제목 아래에 둔다. */}
+          {isDone || phase === 'canceled' ? (
+            <View style={styles.repeat}>
+              <RepeatCourseButton source={{ id: day.id, title: day.title, startAt: day.start_at, endAt: day.end_at }} onNotice={showSnackbar} />
+            </View>
+          ) : null}
         </View>
 
         <View accessibilityRole="tablist" style={styles.tabs}>
@@ -407,6 +414,7 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
 
   content: { gap: spacing.lg, padding: spacing.lg, paddingBottom: 60 },
   summary: { gap: 5 },
+  repeat: { marginTop: 10 },
   phase: { color: palette.primary, fontSize: 14, fontWeight: '600' },
   title: { color: colors.text, fontSize: 28, fontWeight: '700', letterSpacing: -1, lineHeight: 35 },
   when: { color: colors.muted, fontSize: 13 },

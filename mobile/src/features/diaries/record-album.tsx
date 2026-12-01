@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
@@ -145,12 +146,15 @@ export function PendingDayCard({ record, others, onPress }: { record: RecordView
  *
  * @param record 작년 오늘의 기록
  * @param onPress 하루 상세로 간다
+ * @param action 오른쪽 아래에 얹을 행동(같은 코스로 다시 가기)
  */
-export function OnThisDayCard({ record, onPress }: { record: RecordView; onPress: () => void }) {
+export function OnThisDayCard({ record, onPress, action }: { record: RecordView; onPress: () => void; action?: ReactNode }) {
   const styles = useThemedStyles(createStyles);
   const stamp = record.dateKey.replaceAll('-', '.');
+  // 카드 전체를 누르는 영역과 [다시 가기]를 형제로 둔다. 버튼 안에 버튼을 넣으면 웹에서
+  // 잘못된 HTML이 되고, 화면 읽기 도구도 두 행동을 한 덩어리로 읽는다.
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`1년 전 오늘, ${record.title}`} onPress={onPress} style={({ pressed }) => [styles.onThisDay, pressed && styles.pressed]}>
+    <View style={styles.onThisDay}>
       {record.coverUrl ? (
         <>
           <Image source={{ uri: record.coverUrl }} style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
@@ -159,11 +163,15 @@ export function OnThisDayCard({ record, onPress }: { record: RecordView; onPress
       ) : (
         <View style={[StyleSheet.absoluteFill, styles.onThisDayPaper]} />
       )}
-      <View style={styles.onThisDayCopy}>
-        <Text style={[styles.onThisDayEyebrow, !record.coverUrl && styles.onPaperEyebrow]}>1년 전 오늘 · {stamp}</Text>
-        <Text numberOfLines={2} style={[styles.onThisDayTitle, !record.coverUrl && styles.onPaperTitle]}>{record.title}</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel={`1년 전 오늘, ${record.title}`} onPress={onPress} style={({ pressed }) => [StyleSheet.absoluteFill, pressed && styles.pressedVeil]} />
+      <View pointerEvents="box-none" style={styles.onThisDayRow}>
+        <View pointerEvents="none" style={styles.onThisDayCopy}>
+          <Text style={[styles.onThisDayEyebrow, !record.coverUrl && styles.onPaperEyebrow]}>1년 전 오늘 · {stamp}</Text>
+          <Text numberOfLines={2} style={[styles.onThisDayTitle, !record.coverUrl && styles.onPaperTitle]}>{record.title}</Text>
+        </View>
+        {action}
       </View>
-    </Pressable>
+    </View>
   );
 }
 
@@ -181,6 +189,7 @@ export function MonthHeading({ monthKey, thisYear, dark = false }: { monthKey: s
 
 const createStyles = (palette: ThemePalette) => StyleSheet.create({
   pressed: { opacity: 0.82 },
+  pressedVeil: { backgroundColor: 'rgba(22,19,18,0.12)' },
   meta: { color: colors.muted, fontSize: 12, lineHeight: 17 },
 
   poster: { aspectRatio: 1, backgroundColor: palette.primarySoft, borderRadius: radii.lg, justifyContent: 'center', overflow: 'hidden', padding: spacing.md, width: '100%' },
@@ -213,7 +222,8 @@ const createStyles = (palette: ThemePalette) => StyleSheet.create({
 
   onThisDay: { backgroundColor: colors.surfaceMuted, borderRadius: radii.card, height: 180, justifyContent: 'flex-end', overflow: 'hidden' },
   onThisDayPaper: { backgroundColor: palette.primarySoft },
-  onThisDayCopy: { gap: 3, padding: spacing.lg },
+  onThisDayRow: { alignItems: 'flex-end', flexDirection: 'row', gap: spacing.sm, padding: spacing.lg },
+  onThisDayCopy: { flex: 1, gap: 3, minWidth: 0 },
   onThisDayEyebrow: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
   onThisDayTitle: { color: '#FFFFFF', fontFamily: memoryFont, fontSize: 22, fontWeight: '700', lineHeight: 29 },
   onPaperEyebrow: { color: palette.primaryDark },

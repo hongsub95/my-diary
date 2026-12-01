@@ -144,6 +144,32 @@ export async function completeSchedule(scheduleId: number): Promise<Schedule> {
   return response.data;
 }
 
+export type DuplicateScheduleInput = {
+  /** 새 하루의 시작·종료 시각(UTC ISO). shiftToDay로 만든다 */
+  startAt: string;
+  endAt: string;
+  /** 생략하면 원본 제목 */
+  title?: string;
+  /** 다른 스페이스에 만들 때 그 UUID. 생략하면 원본과 같은 스페이스 */
+  spaceId?: string;
+};
+
+/**
+ * 같은 코스로 다시 가기. 원본의 계획(제목·설명·장소 순서·예정 시각·메모)을 새 날짜로 복제한다.
+ *
+ * 방문 여부·완료 상태·글·사진·타임라인은 옮기지 않는다(API_SPEC 5.9절). 응답의 places가
+ * 채워져 있어 새 하루를 바로 그릴 수 있다.
+ */
+export async function duplicateSchedule(scheduleId: number, input: DuplicateScheduleInput): Promise<Schedule> {
+  const response = await apiClient.post<Schedule>(`/schedules/${scheduleId}/duplicate`, {
+    start_at: input.startAt,
+    end_at: input.endAt,
+    ...(input.title ? { title: input.title } : {}),
+    ...(input.spaceId ? { space_id: input.spaceId } : {}),
+  });
+  return response.data;
+}
+
 /**
  * 일정 속 장소의 방문 여부를 바꾼다.
  *

@@ -67,3 +67,26 @@ export function periodBetween(start: string, end: string): string {
 export function formatRangeFull(start: string, end: string): string {
   return start === end ? formatDay(start) : `${formatDay(start)} – ${formatDay(end)}`;
 }
+
+/** 한국 시간(UTC+9). 서비스 시간대는 서머타임이 없어 고정 오프셋으로 계산해도 된다. */
+const SEOUL_OFFSET_MS = 9 * 60 * 60 * 1000;
+
+/**
+ * 하루의 시각과 길이는 그대로 두고 날짜만 옮긴다. 같은 코스로 다시 가기에 쓴다.
+ *
+ * @param startAt 원본 시작 시각(UTC ISO)
+ * @param endAt 원본 종료 시각(UTC ISO)
+ * @param dayKey 새로 시작할 날(YYYY-MM-DD, 한국 날짜)
+ * @returns 새 시작·종료 시각(UTC ISO)
+ *
+ * 토요일 14:00~19:00에 다녀온 코스면 새 날도 14:00~19:00이다. 1박 2일이면 새 날부터
+ * 같은 길이만큼 이어진다. 시각은 한국 시간 기준으로 읽어 기기 시간대와 상관없게 한다.
+ */
+export function shiftToDay(startAt: string, endAt: string, dayKey: string): { startAt: string; endAt: string } {
+  const start = new Date(startAt).getTime();
+  const duration = new Date(endAt).getTime() - start;
+  // 원본 시작의 한국 시각(시:분:초)을 꺼내 새 날짜에 붙인다.
+  const seoulTime = new Date(start + SEOUL_OFFSET_MS).toISOString().slice(11, 19);
+  const newStart = new Date(`${dayKey}T${seoulTime}+09:00`).getTime();
+  return { startAt: new Date(newStart).toISOString(), endAt: new Date(newStart + duration).toISOString() };
+}

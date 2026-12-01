@@ -6,6 +6,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { useDiaryFeed, useOnThisDay } from '@/features/diaries/diary-queries';
 import type { RecordView } from '@/features/diaries/diary-adapter';
 import { FeaturedRecord, MonthHeading, OnThisDayCard, PendingDayCard, RecordTile } from '@/features/diaries/record-album';
+import { RepeatCourseButton } from '@/features/schedules/repeat-course';
 import { NIGHT_TEXT, NIGHT_TEXT_SHADOW } from '@/features/seasonal/scene-colors';
 import { SeasonalHeader } from '@/features/seasonal/seasonal-header';
 import { SnowCapped } from '@/features/seasonal/snow-cap';
@@ -115,7 +116,11 @@ export default function RecordsScreen() {
             )}
             {onThisDay.data && (
               <SnowCapped show={seasonal.full} night={seasonal.night}>
-                <OnThisDayCard record={onThisDay.data} onPress={() => openDay(onThisDay.data!.scheduleId)} />
+                <OnThisDayCard
+                  record={onThisDay.data}
+                  onPress={() => openDay(onThisDay.data!.scheduleId)}
+                  action={<RepeatCourseButton variant="pill" source={{ id: onThisDay.data.scheduleId, title: onThisDay.data.title, startAt: onThisDay.data.startAt, endAt: onThisDay.data.endAt }} onNotice={showSnackbar} />}
+                />
               </SnowCapped>
             )}
           </View>
