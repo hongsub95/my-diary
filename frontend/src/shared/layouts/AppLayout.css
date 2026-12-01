@@ -20,3 +20,11 @@
     max-width: 1180px;
   }
 }
+
+/* 하단 메뉴가 있는 화면의 안내창(스낵바)은 메뉴 위로 띄운다.
+   화면 본문은 계절 배경 위에 얹으려고 겹침 순서(z-index: 1)를 가져서, 그 안에서 그린 안내창은
+   본문 밖의 하단 메뉴(z-index: 50)보다 위로 올라갈 수 없다. 메뉴와 겹치지 않는 높이에 두면
+   겹침 순서와 상관없이 보인다. 일정 고치기 화면(schedule-management.css)과 같은 방식이다. */
+.app-layout .snackbar-host {
+  bottom: calc(96px + var(--safe-bottom));
+}
