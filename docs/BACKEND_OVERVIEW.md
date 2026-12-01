@@ -346,6 +346,7 @@ Schedule (함께 보낸 하루)
 | GET | `/schedules/{schedule_id}` | 일정 상세 |
 | PATCH | `/schedules/{schedule_id}` | 일정 부분 수정 |
 | POST | `/schedules/{schedule_id}/complete` | 완료 상태와 완료 시각 기록 |
+| POST | `/schedules/{schedule_id}/duplicate` | 같은 코스로 다시 가기: 계획(제목·설명·장소 순서·예정 시각·메모)을 새 날짜로 복제, 기록·방문 여부는 두고 옴 |
 | DELETE | `/schedules/{schedule_id}` | 일정 삭제 (소프트 삭제, 90일 뒤 파기) |
 | GET | `/schedules/{schedule_id}/places` | 방문 순서별 장소 목록 |
 | POST | `/schedules/{schedule_id}/places` | 장소를 맨 뒤에 추가 |

@@ -69,6 +69,28 @@ class ScheduleUpdateRequest(BaseModel):
         return self
 
 
+class ScheduleDuplicateRequest(BaseModel):
+    """같은 코스로 다시 가기(일정 복제) 요청.
+
+    새 날짜는 반드시 받는다. 지난 하루의 날짜를 그대로 복사하면 이미 지나간 하루가 하나 더
+    생길 뿐이라, "다시 간다"는 뜻이 되려면 언제 갈지를 함께 정해야 한다.
+
+    title과 space_id는 생략할 수 있다. 생략하면 원본 제목과 원본 스페이스를 쓴다.
+    """
+
+    start_at: datetime
+    end_at: datetime
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    # 새 하루를 만들 스페이스의 UUID. 다른 스페이스로 옮기는 대신 복제한다는 정책
+    # (docs/SPACE_MODEL_SPEC.md)에 따라, 다른 스페이스에 같은 코스를 만들 때 쓴다.
+    space_id: uuid_module.UUID | None = None
+
+    @model_validator(mode="after")
+    def validate_time_range(self) -> "ScheduleDuplicateRequest":
+        _validate_time_range(self.start_at, self.end_at)
+        return self
+
+
 class ScheduleAuthorResponse(BaseModel):
     """일정 작성자 표시용 최소 정보. 이메일은 담지 않는다.
 

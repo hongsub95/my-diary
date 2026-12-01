@@ -3,7 +3,7 @@
 경로가 두 갈래다 (docs/API_SPEC.md 5장).
 
 - `/spaces/{space_id}/schedules` — 목록·생성. 어느 스페이스인지 경로가 말해준다.
-- `/schedules/{schedule_id}` — 상세·수정·삭제·완료. 일정 id만으로 찾는다.
+- `/schedules/{schedule_id}` — 상세·수정·삭제·완료·복제. 일정 id만으로 찾는다.
 
 권한 검사는 의존성이 라우터 진입 전에 끝낸다. 앞쪽은 `MemberContext`(그 스페이스의
 활성 멤버인가), 뒤쪽은 `ScheduleMemberContext`(그 일정이 속한 스페이스의 활성 멤버인가)다.
@@ -24,11 +24,12 @@ from app.schedules.schemas import (
     OptimizationPreviewResponse,
     SCHEDULE_STATUSES,
     ScheduleCreateRequest,
+    ScheduleDuplicateRequest,
     ScheduleListResponse,
     ScheduleResponse,
     ScheduleUpdateRequest,
 )
-from app.spaces.dependencies import MemberContext
+from app.spaces.dependencies import MemberContext, SpaceContext, load_member_space
 
 # 스페이스 하위 경로. 경로 파라미터 이름이 spaces 라우터와 같아야 MemberContext가
 # {space_id}를 읽을 수 있다.
@@ -211,6 +212,56 @@ def complete_schedule(context: ScheduleMemberContext, db: DbSession) -> Schedule
     """일정 완료 표시."""
     schedule = service.complete_schedule(db, context.schedule)
     return service.load_response(db, schedule)
+
+
+@schedules_router.post(
+    "/{schedule_id}/duplicate",
+    response_model=ScheduleResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="같은 코스로 다시 가기 (일정 복제)",
+    description=(
+        "일정의 계획(제목·설명, 장소의 순서·예정 시각·메모·상세주소)을 새 날짜의 일정으로 "
+        "복제한다. 방문 여부는 비우고, 그날의 기록(글·사진·타임라인)과 완료 상태는 옮기지 "
+        "않는다. 원본 스페이스의 활성 멤버면 누구나 부를 수 있다. `space_id`를 주면 그 "
+        "스페이스에 만들며, 요청자가 그곳의 활성 멤버가 아니면 `SPACE_NOT_FOUND`(404)다. "
+        "응답은 새 일정이고 `places`가 채워져 있다."
+    ),
+)
+def duplicate_schedule(
+    payload: ScheduleDuplicateRequest,
+    context: ScheduleMemberContext,
+    request: Request,
+    current_user: CurrentUser,
+    db: DbSession,
+) -> ScheduleResponse:
+    """같은 코스로 다시 가기."""
+    source = context.schedule
+    # 대상 스페이스를 안 주면 원본과 같은 곳이다. 원본 멤버십은 의존성이 이미 확인했다.
+    target = (
+        load_member_space(db, payload.space_id, current_user)
+        if payload.space_id is not None and payload.space_id != source.space.uuid
+        else SpaceContext(source.space, context.membership)
+    )
+    duplicate = service.duplicate_schedule(
+        db,
+        source,
+        target.space,
+        current_user,
+        start_at=payload.start_at,
+        end_at=payload.end_at,
+        title=payload.title,
+    )
+    audit.record(
+        db,
+        AuditAction.SCHEDULE_DUPLICATED,
+        user_id=current_user.id,
+        actor_email=current_user.email,
+        resource_type=RESOURCE_SCHEDULE,
+        resource_id=duplicate.id,
+        request=request,
+        detail={"source_schedule_id": source.id, "title": duplicate.title, "space_id": target.space.id},
+    )
+    return service.load_response_with_places(db, duplicate)
 
 
 @schedules_router.post(

@@ -387,6 +387,82 @@ def create_schedule(
     return schedule
 
 
+def duplicate_schedule(
+    db: Session,
+    source: Schedule,
+    target_space: Space,
+    user: User,
+    start_at: datetime,
+    end_at: datetime,
+    title: str | None = None,
+) -> Schedule:
+    """같은 코스로 다시 가기. 지난(또는 다른) 하루의 계획을 새 날짜의 하루로 복제한다.
+
+    :param source: 원본 일정 (요청자가 볼 수 있음은 라우터에서 확인함)
+    :param target_space: 새 하루를 만들 스페이스 (요청자가 활성 멤버임은 라우터에서 확인함)
+    :param user: 요청자. 새 하루의 작성자가 된다
+    :param start_at: 새 하루의 시작 시각
+    :param end_at: 새 하루의 종료 시각
+    :param title: 새 제목. None이면 원본 제목
+    :return: 만들어진 일정
+
+    복사하는 것은 **계획**뿐이다. 제목·설명, 그리고 장소마다 방문 순서·예정 시각·메모·
+    상세주소. 방문 여부는 새 하루에서 다시 체크해야 하므로 비운다.
+
+    복사하지 않는 것은 **그날의 기록**이다. 글·사진·타임라인은 그 하루에만 속한 기억이라,
+    새 하루로 옮기면 아직 오지 않은 하루에 지난 기억이 붙는다. 상태도 새로 시작한다
+    (planned, completed_at 없음).
+
+    장소 행(Place)은 새로 만들지 않고 같은 것을 가리킨다. 같은 가게를 두 번 만들면
+    "같은 곳에 다시 갔다"를 장소 기준으로 셀 수 없게 된다.
+
+    일정과 장소를 한 커밋으로 만든다. 장소 복사가 중간에 실패해 빈 하루만 남는 일이 없게 한다.
+    """
+    duplicate = Schedule(
+        space_id=target_space.id,
+        created_by=user.id,
+        title=title or source.title,
+        description=source.description,
+        start_at=start_at,
+        end_at=end_at,
+    )
+    db.add(duplicate)
+    # 장소 행이 새 일정 id를 가리켜야 하므로 커밋 전에 id만 먼저 받는다.
+    db.flush()
+
+    # 원본 순서를 그대로 지키되 번호는 0부터 다시 매긴다. 원본에 지웠다 넣은 흔적으로
+    # 순서 값에 구멍이 있어도 새 하루에는 물려주지 않는다.
+    ordered = sorted(source.places, key=lambda item: (item.sort_order, item.id))
+    for index, item in enumerate(ordered):
+        db.add(
+            SchedulePlace(
+                schedule_id=duplicate.id,
+                place_id=item.place_id,
+                sort_order=index,
+                planned_time=item.planned_time,
+                memo=item.memo,
+                address_detail=item.address_detail,
+                visited=False,
+            )
+        )
+
+    db.commit()
+    db.refresh(duplicate)
+    return duplicate
+
+
+def load_response_with_places(db: Session, schedule: Schedule) -> ScheduleResponse:
+    """일정 하나의 응답을 장소 목록까지 담아 만든다.
+
+    복제 직후처럼 "무엇이 담겼는지"를 바로 보여 줘야 하는 응답에 쓴다. 장소를 따로
+    다시 부르지 않아도 화면이 새 하루를 그릴 수 있다.
+    """
+    row = db.execute(
+        select(_place_count_column(), *_SUMMARY_COLUMNS).where(Schedule.id == schedule.id)
+    ).one()
+    return to_response(schedule, row[0], row[1:], places_service.list_places(db, schedule))
+
+
 def update_schedule(db: Session, schedule: Schedule, changes: dict) -> Schedule:
     """일정을 부분 수정한다.
 

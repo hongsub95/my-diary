@@ -84,6 +84,20 @@ class SpaceContext:
         return self.membership.role == SPACE_ROLE_OWNER
 
 
+def load_member_space(db: Session, space_uuid: uuid_module.UUID, user: User) -> SpaceContext:
+    """경로가 아닌 곳(요청 본문 등)에서 받은 스페이스 UUID로 멤버 권한을 확인한다.
+
+    :param space_uuid: 스페이스 UUID
+    :param user: 요청자
+    :raises SpaceNotFoundError: 없거나, 멤버가 아니거나, 보관됐을 때 (구분하지 않는다)
+
+    판정은 경로 의존성(require_member)과 똑같다. 일정 복제처럼 대상 스페이스를 본문으로
+    받는 API가 같은 규칙을 쓰게 하려고 연다.
+    """
+    space, membership = _load_space_for_member(db, space_uuid, user)
+    return SpaceContext(space, membership)
+
+
 def require_member(
     space_id: Annotated[uuid_module.UUID, Path(description="스페이스 UUID")],
     current_user: CurrentUser,
