@@ -29,6 +29,9 @@ export function toRecordView(item) {
     // "왜 이 카드가 여기 있지?"가 된다.
     dateKey: toServiceDateKey(item.sorted_at),
     dateLabel: dateLabelFormatter.format(new Date(item.sorted_at)),
+    // 원래 시작·종료 시각(UTC ISO). 같은 코스로 다시 갈 때 시각과 길이를 옮겨 쓴다.
+    startAt: item.start_at,
+    endAt: item.end_at,
     phase: item.experience_phase,
     placeCount: item.place_count,
     // 본문을 쓴 사람들. 사진만 남긴 하루는 빈 배열이다.

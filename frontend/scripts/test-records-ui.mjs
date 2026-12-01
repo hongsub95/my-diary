@@ -8,6 +8,8 @@
 // 4. 달마다 제목이 붙고, 가장 최근 하루는 큰 카드, 나머지는 두 칸 앨범이다
 // 5. 사진 없는 하루는 그날의 한 줄(없으면 흐름 수)을 크게 쓴 포스터다
 // 6. 찾기 버튼은 모아보기를 "기록" 쪽을 고른 채로 연다
+// 7. 1년 전 오늘 카드의 [다시 가기]: 지난 날짜는 고를 수 없고, 고른 날에 원래 시각·길이로 복제한 뒤
+//    새 하루로 가서 안내를 띄운다. 지난 하루 상세에도 같은 버튼이 있고, 다가오는 하루에는 없다
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
@@ -35,6 +37,14 @@ const feed = [
   item(505, '2026-11-20', '퇴근 후 서촌', 'recorded', { timeline: 2 }),
 ]
 const lastYear = [item(401, '2025-12-14', '망원에서 보낸 하루', 'recorded', { photo: 3 })]
+// 복제로 생긴 새 하루. 원본(12:00~18:00 KST)과 같은 시각으로 2026-12-20에 잡힌다.
+const summary = { has_content: false, has_diary_text: false, photo_count: 0, timeline_count: 0, cover_thumbnail_url: null, diary_excerpt: null }
+const created = {
+  id: 900, space_id: space.id, space_name: space.name, title: '망원에서 보낸 하루', description: null,
+  start_at: '2026-12-20T03:00:00Z', end_at: '2026-12-20T09:00:00Z', status: 'planned', completed_at: null,
+  created_by: { id: 1, nickname: '하루' }, place_count: 0, has_diary: false, experience_phase: 'upcoming', record_summary: summary, places: [],
+}
+const pastDay = { ...created, id: 502, title: '을지로 노포 투어', start_at: '2026-12-10T03:00:00Z', end_at: '2026-12-10T09:00:00Z', status: 'completed', completed_at: '2026-12-10T09:00:00Z', experience_phase: 'recorded' }
 
 await mkdir(artifacts, { recursive: true })
 const browser = await chromium.launch({ headless: true, executablePath: process.env.CAL_UI_BROWSER ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe' })
@@ -43,6 +53,7 @@ try {
   const page = await context.newPage()
   const errors = []
   const feedRequests = []
+  const duplicateRequests = []
   page.on('pageerror', error => errors.push(error.message))
   await page.clock.install({ time: new Date('2026-12-14T03:00:00Z') })
   await page.route('**/cover-*.svg', route => {
@@ -61,6 +72,10 @@ try {
     else if (routePath === '/spaces') data = { spaces: [space] }
     else if (routePath === `/spaces/${space.id}`) data = space
     else if (routePath === '/menus') data = { menus: ['home', 'calendar', 'schedules', 'records', 'more'].map((code, i) => ({ code, name: ['홈', '캘린더', '일정', '기록', '더보기'][i], icon: code, children: [] })) }
+    else if (/^\/schedules\/\d+\/duplicate$/.test(routePath)) { duplicateRequests.push(JSON.parse(req.postData())); data = created }
+    else if (routePath === '/schedules/900') data = created
+    else if (routePath === '/schedules/502') data = pastDay
+    else if (/^\/schedules\/\d+\/diary\/photos$/.test(routePath)) data = { photos: [] }
     else if (/\/spaces\/[^/]+\/diaries$/.test(routePath)) {
       const params = new URL(req.url()).searchParams
       feedRequests.push(Object.fromEntries(params))
@@ -99,6 +114,30 @@ try {
   await page.getByRole('button', { name: '지난 하루 찾기' }).click()
   await expect(page.getByRole('tab', { name: '기록' })).toHaveAttribute('aria-selected', 'true')
   console.log('Search: opens the collection with records selected.')
+
+  // 7. 다시 가기
+  await page.goto(origin + '/records')
+  await page.getByRole('button', { name: '망원에서 보낸 하루, 같은 코스로 다시 가기' }).click()
+  const sheet = page.getByRole('dialog', { name: '언제 다시 갈까요? 고르기' })
+  await expect(sheet).toBeVisible()
+  await expect(sheet.getByRole('button', { name: /^2026년 12월 13일/ })).toBeDisabled()
+  await sheet.getByRole('button', { name: /^2026년 12월 20일/ }).click()
+  await expect(page.getByText('같은 코스로 새 하루를 만들었어요.')).toBeVisible({ timeout: 30000 })
+  assert.deepEqual(duplicateRequests, [{ start_at: '2026-12-20T03:00:00.000Z', end_at: '2026-12-20T09:00:00.000Z' }])
+  await expect(page.getByRole('button', { name: /같은 코스로 다시 가기$/ })).toHaveCount(0)
+  await page.screenshot({ path: path.join(artifacts, 'repeat-created.png') })
+  // 지난 하루 상세에서 바로 다시 가기를 누르면 다른 하루 상세로 넘어가도 안내가 뜬다.
+  await page.goto(origin + '/schedules/502')
+  await page.getByRole('button', { name: '을지로 노포 투어, 같은 코스로 다시 가기' }).click()
+  await page.getByRole('dialog', { name: '언제 다시 갈까요? 고르기' }).getByRole('button', { name: /^2026년 12월 20일/ }).click()
+  await expect(page.getByText('같은 코스로 새 하루를 만들었어요.')).toBeVisible({ timeout: 30000 })
+  await expect(page).toHaveURL(/\/schedules\/900$/)
+  // 안내창은 하단 메뉴에 가리지 않는다.
+  const toast = await page.locator('.snackbar').boundingBox()
+  const nav = await page.locator('.bottom-nav').boundingBox()
+  assert.ok(toast.y + toast.height <= nav.y, `안내창 아래 ${toast.y + toast.height} · 메뉴 위 ${nav.y}`)
+  await page.screenshot({ path: path.join(artifacts, 'repeat-detail-notice.png') })
+  console.log('Repeat: past days disabled, same time on the picked day, notice on the new day (also from a detail page).')
 
   assert.deepEqual(errors, [])
   await context.close()

@@ -1,0 +1,30 @@
+/* 같은 코스로 다시 가기. 새 계획을 만드는 앞면 행동이라 잉크 테두리로 둔다(뒷면 버튼인 로즈와 구분). */
+.repeat-course {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 12px;
+  padding: 0 16px;
+  border: 1.5px solid var(--color-text-primary);
+  border-radius: 14px;
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.repeat-course:hover:not(:disabled) { background: var(--color-surface-hover); }
+.repeat-course:disabled { opacity: 0.6; cursor: default; }
+
+/* 사진 위에 얹는 작은 알약 */
+.repeat-course--pill {
+  width: auto;
+  min-height: 44px;
+  margin-top: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--color-bg);
+  font-size: 13px;
+}
+
+.repeat-course--pill:hover:not(:disabled) { background: var(--color-surface); }

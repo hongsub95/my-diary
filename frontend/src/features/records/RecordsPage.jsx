@@ -5,6 +5,8 @@ import { EmptyState } from '../../shared/components/EmptyState'
 import searchRaw from '../../assets/icons/search.svg?raw'
 import { useDiaryFeed, useOnThisDay } from '../../shared/api/queries'
 import { getApiErrorMessage } from '../../shared/api/apiError'
+import { Snackbar, useSnackbar } from '../../shared/components/Snackbar'
+import { RepeatCourseButton } from '../schedules/RepeatCourseButton'
 import { FeaturedRecord, MonthHeading, OnThisDayCard, PendingDayCard, RecordTile } from './RecordAlbum'
 import './records.css'
 
@@ -45,6 +47,7 @@ export default function RecordsPage() {
   const { data, isPending, isError, error, fetchNextPage, hasNextPage, isFetchingNextPage } =
     useDiaryFeed({ includePending: true })
   const onThisDay = useOnThisDay()
+  const feedback = useSnackbar()
   const thisYear = Number(new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date()).slice(0, 4))
 
   // 커서로 이어 받은 페이지들을 한 줄로 편다. 화면은 페이지 경계를 알 필요가 없다.
@@ -77,7 +80,17 @@ export default function RecordsPage() {
         <PendingDayCard record={pending[0]} others={pending.length - 1} onOpen={() => openDay(pending[0].scheduleId)} />
       )}
 
-      {onThisDay.data && <OnThisDayCard record={onThisDay.data} onOpen={() => openDay(onThisDay.data.scheduleId)} />}
+      {onThisDay.data && (
+        <OnThisDayCard
+          record={onThisDay.data}
+          onOpen={() => openDay(onThisDay.data.scheduleId)}
+          action={<RepeatCourseButton
+            variant="pill"
+            source={{ id: onThisDay.data.scheduleId, title: onThisDay.data.title, startAt: onThisDay.data.startAt, endAt: onThisDay.data.endAt }}
+            onError={(message) => feedback.showSnackbar(message)}
+          />}
+        />
+      )}
 
       {!isPending && !isError && kept.length === 0 && pending.length === 0 && (
         <EmptyState
@@ -116,6 +129,7 @@ export default function RecordsPage() {
           {isFetchingNextPage ? '불러오는 중…' : '더 보기'}
         </button>
       )}
+      <Snackbar notice={feedback.notice} onDismiss={feedback.dismissSnackbar} />
     </div>
   )
 }

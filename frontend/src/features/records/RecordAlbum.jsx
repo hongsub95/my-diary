@@ -116,21 +116,23 @@ export function PendingDayCard({ record, others, onOpen }) {
  * @param {object} props
  * @param {object} props.record 작년 오늘의 기록
  * @param {() => void} props.onOpen 하루 상세로 간다
+ * @param {import('react').ReactNode} [props.action] 오른쪽 아래에 얹을 행동(같은 코스로 다시 가기)
+ *
+ * 카드 전체를 누르는 버튼과 행동 버튼을 형제로 둔다. 버튼 안에 버튼을 넣으면 잘못된 HTML이다.
  */
-export function OnThisDayCard({ record, onOpen }) {
+export function OnThisDayCard({ record, onOpen, action }) {
   return (
-    <button
-      type="button"
-      className={`records-onthisday${record.coverUrl ? '' : ' records-onthisday--paper'}`}
-      aria-label={`1년 전 오늘, ${record.title}`}
-      onClick={onOpen}
-    >
+    <section className={`records-onthisday${record.coverUrl ? '' : ' records-onthisday--paper'}`} aria-label="1년 전 오늘">
       {record.coverUrl && <img src={record.coverUrl} alt="" loading="lazy" />}
-      <span className="records-onthisday__copy">
-        <span className="records-onthisday__eyebrow">1년 전 오늘 · {record.dateKey.replaceAll('-', '.')}</span>
-        <span className="records-onthisday__title">{record.title}</span>
+      <button type="button" className="records-onthisday__open" aria-label={`1년 전 오늘, ${record.title}`} onClick={onOpen} />
+      <span className="records-onthisday__row">
+        <span className="records-onthisday__copy">
+          <span className="records-onthisday__eyebrow">1년 전 오늘 · {record.dateKey.replaceAll('-', '.')}</span>
+          <span className="records-onthisday__title">{record.title}</span>
+        </span>
+        {action}
       </span>
-    </button>
+    </section>
   )
 }
 

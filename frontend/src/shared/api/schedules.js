@@ -78,6 +78,29 @@ export async function createSchedule({ spaceId, title, description, startAt, end
 }
 
 /**
+ * 같은 코스로 다시 가기. 원본의 계획(제목·설명·장소 순서·예정 시각·메모)을 새 날짜로 복제한다.
+ *
+ * @param {number|string} scheduleId 원본 일정 id
+ * @param {object} params
+ * @param {string} params.startAt 새 시작 시각 (UTC ISO)
+ * @param {string} params.endAt 새 종료 시각 (UTC ISO)
+ * @param {string} [params.title] 생략하면 원본 제목
+ * @param {string} [params.spaceId] 다른 스페이스에 만들 때 그 UUID. 생략하면 원본과 같은 스페이스
+ * @returns {Promise<object>} 새 일정 원본(places 포함)
+ *
+ * 방문 여부·완료 상태·글·사진·타임라인은 옮기지 않는다(docs/API_SPEC.md 5.9절).
+ */
+export async function duplicateSchedule(scheduleId, { startAt, endAt, title, spaceId }) {
+  const { data } = await apiClient.post(`/schedules/${scheduleId}/duplicate`, {
+    start_at: startAt,
+    end_at: endAt,
+    ...(title ? { title } : {}),
+    ...(spaceId ? { space_id: spaceId } : {}),
+  })
+  return data
+}
+
+/**
  * 하루를 완료 처리한다.
  *
  * @param {number|string} scheduleId 일정 id

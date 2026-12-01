@@ -93,14 +93,36 @@
   height: 180px;
   flex-direction: column;
   justify-content: flex-end;
-  padding: 0;
   overflow: hidden;
-  border: 0;
   border-radius: var(--radius-xl);
   background: var(--color-surface-hover);
-  text-align: left;
+}
+
+/* 카드 전체를 덮는 열기 버튼. 글자 줄과 다시 가기 버튼은 그 위에 얹는다. */
+.records-onthisday__open {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 0;
+  border: 0;
+  background: transparent;
   cursor: pointer;
 }
+
+.records-onthisday__open:hover { background: rgba(22, 19, 18, 0.08); }
+.records-onthisday__open:focus-visible { outline: 2px solid var(--color-primary-text); outline-offset: -4px; border-radius: var(--radius-xl); }
+
+.records-onthisday__row {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 20px;
+  pointer-events: none;
+}
+
+.records-onthisday__row > .repeat-course { pointer-events: auto; }
 
 .records-onthisday img {
   position: absolute;
@@ -122,12 +144,11 @@
 .records-onthisday--paper { background: var(--color-primary-light); }
 
 .records-onthisday__copy {
-  position: relative;
-  z-index: 1;
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 3px;
-  padding: 20px;
+  min-width: 0;
 }
 
 .records-onthisday__eyebrow { color: #FFFFFF; font-size: 12px; font-weight: 700; }

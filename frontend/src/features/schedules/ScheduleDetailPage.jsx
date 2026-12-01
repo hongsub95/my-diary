@@ -17,6 +17,7 @@ import PlaceNoteEditor from './PlaceNoteEditor'
 import DiarySection from '../diaries/DiarySection'
 import { Snackbar, useSnackbar } from '../../shared/components/Snackbar'
 import { scheduleWhen, useScheduleAccess } from './scheduleManagement'
+import { RepeatCourseButton } from './RepeatCourseButton'
 import './schedules.css'
 import './schedule-management.css'
 
@@ -177,7 +178,10 @@ export default function ScheduleDetailPage() {
   const { data: schedule, isLoading, isError } = useSchedule(id)
   const access = useScheduleAccess(schedule)
   const feedback = useSnackbar()
-  const [successNotice, setSuccessNotice] = useState(location.state?.notice ? { message: location.state.notice } : null)
+  // 이동하며 받은 안내. 상세에서 다른 하루의 상세로 바로 넘어오면(다시 가기) 화면이 새로
+  // 그려지지 않으므로, 처음 한 번 읽어 두지 않고 이동(location.key)마다 다시 읽는다.
+  const [dismissedNoticeKey, setDismissedNoticeKey] = useState(null)
+  const successNotice = location.state?.notice && dismissedNoticeKey !== location.key ? { message: location.state.notice } : null
   const mutations = useSchedulePlaceMutations(id)
   const complete = useCompleteSchedule(id)
   const [picking, setPicking] = useState(false)
@@ -283,6 +287,13 @@ export default function ScheduleDetailPage() {
         <p className="sdetail-header__time">
           {schedule.space_name} · {scheduleWhen(schedule)}
         </p>
+        {/* 지나간 하루(취소한 하루 포함)에서 다음 계획으로 이어지는 문. 어느 탭을 보든 보이게 머리에 둔다. */}
+        {(isDone || phase === 'canceled') && (
+          <RepeatCourseButton
+            source={{ id: schedule.id, title: schedule.title, startAt: schedule.start_at, endAt: schedule.end_at }}
+            onError={showError}
+          />
+        )}
       </div>
 
       <div className="sdetail-body">
@@ -338,7 +349,7 @@ export default function ScheduleDetailPage() {
           {diarySection}
         </div>
       </div>
-      <Snackbar notice={feedback.notice ?? successNotice} onDismiss={() => { feedback.dismissSnackbar(); setSuccessNotice(null) }} />
+      <Snackbar notice={feedback.notice ?? successNotice} onDismiss={() => { feedback.dismissSnackbar(); setDismissedNoticeKey(location.key) }} />
     </div>
   )
 }
